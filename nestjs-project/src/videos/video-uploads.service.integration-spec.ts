@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
+import { ListMultipartUploadsCommand, S3Client } from '@aws-sdk/client-s3';
 import { DataSource, Repository } from 'typeorm';
 import { RefreshToken } from '../auth/entities/refresh-token.entity';
 import { VerificationToken } from '../auth/entities/verification-token.entity';
@@ -14,6 +15,7 @@ import storageConfig from '../config/storage.config';
 import videosConfig from '../config/videos.config';
 import { QueueModule } from '../queue/queue.module';
 import { VIDEO_PROCESSING_QUEUE } from '../queue/queue.constants';
+import { STORAGE_CLIENTS } from '../storage/storage.constants';
 import { StorageModule } from '../storage/storage.module';
 import { StorageService } from '../storage/storage.service';
 import {
@@ -179,5 +181,26 @@ describe('VideoUploadsService (integration, DB + MinIO + Redis)', () => {
     expect(video.upload_id).toBeNull();
     await expect(storage.headObject(video.source_key)).resolves.toBeNull();
     await expect(queue.getJob(video.id)).resolves.toBeUndefined();
+  });
+
+  it('should delete the draft and abort its multipart upload on cancel', async () => {
+    const { publicId } = await initiateAndUpload(1024, 1024);
+    const video = await videoRepository.findOneByOrFail({
+      public_id: publicId,
+    });
+
+    await service.cancel(channel.user_id, publicId);
+
+    await expect(
+      videoRepository.findOneBy({ id: video.id }),
+    ).resolves.toBeNull();
+    const listed = await moduleRef.get<S3Client>(STORAGE_CLIENTS.INTERNAL).send(
+      new ListMultipartUploadsCommand({
+        Bucket: storageConfig().bucket,
+        Prefix: `videos/${video.id}/`,
+      }),
+    );
+    const uploadIds = (listed.Uploads ?? []).map((u) => u.UploadId);
+    expect(uploadIds).not.toContain(video.upload_id);
   });
 });

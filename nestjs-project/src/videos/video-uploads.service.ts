@@ -181,6 +181,30 @@ export class VideoUploadsService {
     return { publicId: current.public_id, status: current.status };
   }
 
+  /**
+   * Gives up an upload in progress: aborts the multipart so no orphan parts
+   * stay in storage, then removes the draft row (TD-04).
+   */
+  async cancel(userId: string, publicId: string): Promise<void> {
+    const video = await this.videosService.findOwnedOrFail(userId, publicId);
+    if (video.status !== VideoStatus.DRAFT) {
+      throw new VideoNotInDraftException();
+    }
+
+    if (video.upload_id) {
+      await this.storageService.abortMultipartUpload(
+        video.source_key,
+        video.upload_id,
+      );
+    }
+
+    const deleted = await this.videosService.deleteDraft(video.id);
+    if (!deleted) {
+      // A concurrent call moved the video out of draft first.
+      throw new VideoNotInDraftException();
+    }
+  }
+
   private async persistDraft(
     fields: Omit<Partial<Video>, 'public_id'>,
   ): Promise<Video> {

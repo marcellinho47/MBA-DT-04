@@ -46,4 +46,16 @@ export class VideosService {
     );
     return result.affected === 1;
   }
+
+  /**
+   * Removes the row only while it is still `draft`, so a draft that a
+   * concurrent call already completed is never deleted (TD-10).
+   */
+  async deleteDraft(id: string): Promise<boolean> {
+    const result = await this.videoRepository.delete({
+      id,
+      status: VideoStatus.DRAFT,
+    });
+    return result.affected === 1;
+  }
 }

@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 6/15 completed
+**SIs:** 7/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -53,9 +53,13 @@
   - Created the shared e2e helper `test/helpers/videos-e2e.ts` (app bootstrap with the `main.ts` pipes/filters, confirmed user + channel + login, `initiateAndUpload`, state reset of DB/storage/queue/throttler) for the remaining `/videos` e2e suites. The SI-03.5 e2e file keeps its own inline setup; migrating it to the helper is an optional cleanup.
 
 ### SI-03.7 — Endpoint DELETE /videos/{publicId}/upload (cancelar upload)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** unit 17/17 (video-uploads.service.spec.ts, +5 cancel cases); integration 5/5 (video-uploads.service.integration-spec.ts, cancel removes the row and the upload_id leaves ListMultipartUploads); e2e 10/10 (videos-upload-cancel 3/3 + videos-upload-complete regression 7/7); tsc and eslint clean
+- **Observations:**
+  - Added `VideosService.deleteDraft(id)` (`DELETE ... WHERE id AND status = 'draft'`), reusable by the cleanup in SI-03.10; if no row is affected (a concurrent call left draft) the cancel answers `409 VIDEO_NOT_IN_DRAFT`.
+  - Scenario `cancel-aborta-multipart-e-remove-draft` step 3 (`GET /videos/{publicId}` → `VIDEO_NOT_FOUND`) depends on SI-03.11; for now it asserts only the `404` from the missing route. Tighten it to `error: "VIDEO_NOT_FOUND"` in SI-03.11.
+  - Fix loop 1: the unit spec was missing the `VideoNotInDraftException` import (ts-jest with isolatedModules let it compile); prettier formatting on the new tests.
+  - The e2e run with `--detectOpenHandles` reports a `CustomGC` handle from `@css-inline/css-inline` (via the mailer module), not from the videos code.
 
 ### SI-03.8 — Worker de vídeo: segundo entrypoint, serviço no Compose e integração com FFmpeg
 - **Status:** pending

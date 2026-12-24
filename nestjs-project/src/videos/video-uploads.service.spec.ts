@@ -15,6 +15,7 @@ import {
 import { VideoProcessingQueue } from './video-processing/video-processing.queue';
 import { VideoStatus } from './video-status.enum';
 import { VideoUploadsService } from './video-uploads.service';
+import { VideoNotInDraftException } from './videos.exceptions';
 import { VideosService } from './videos.service';
 
 function publicIdCollision(): QueryFailedError {
@@ -45,6 +46,7 @@ describe('VideoUploadsService', () => {
     findOwnedOrFail: jest.fn(),
     findById: jest.fn(),
     transition: jest.fn(),
+    deleteDraft: jest.fn(),
   };
   const videoProcessingQueue = { enqueue: jest.fn() };
   let service: VideoUploadsService;
@@ -262,6 +264,55 @@ describe('VideoUploadsService', () => {
 
       expect(result.status).toBe(VideoStatus.PROCESSING);
       expect(videoProcessingQueue.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancel', () => {
+    const draft: Partial<Video> = {
+      id: 'video-1',
+      public_id: 'pub-1',
+      status: VideoStatus.DRAFT,
+      source_key: 'videos/video-1/source',
+      upload_id: 'upload-1',
+    };
+
+    beforeEach(() => {
+      storageService.abortMultipartUpload.mockResolvedValue(undefined);
+      videosService.deleteDraft.mockResolvedValue(true);
+    });
+
+    it('should abort the multipart and delete the draft', async () => {
+      videosService.findOwnedOrFail.mockResolvedValue(draft);
+
+      await service.cancel('user-1', 'pub-1');
+
+      expect(storageService.abortMultipartUpload).toHaveBeenCalledWith(
+        'videos/video-1/source',
+        'upload-1',
+      );
+      expect(videosService.deleteDraft).toHaveBeenCalledWith('video-1');
+    });
+
+    it.each([VideoStatus.PROCESSING, VideoStatus.READY, VideoStatus.FAILED])(
+      'should reject a %s video without touching storage or the row',
+      async (status) => {
+        videosService.findOwnedOrFail.mockResolvedValue({ ...draft, status });
+
+        await expect(service.cancel('user-1', 'pub-1')).rejects.toBeInstanceOf(
+          VideoNotInDraftException,
+        );
+        expect(storageService.abortMultipartUpload).not.toHaveBeenCalled();
+        expect(videosService.deleteDraft).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject when a concurrent call moved the video out of draft', async () => {
+      videosService.findOwnedOrFail.mockResolvedValue(draft);
+      videosService.deleteDraft.mockResolvedValue(false);
+
+      await expect(service.cancel('user-1', 'pub-1')).rejects.toBeInstanceOf(
+        VideoNotInDraftException,
+      );
     });
   });
 });
