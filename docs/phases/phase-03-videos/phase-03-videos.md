@@ -144,7 +144,7 @@ O teste de integração roda dentro do container com `S3_PUBLIC_ENDPOINT=http://
 ### SI-03.5 — Endpoint POST /videos/uploads (iniciar upload com pré-cadastro em rascunho)
 
 **Route:** POST /videos/uploads
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-uploads-initiate.plan.md`
 **Authorization:** Authenticated (draft criado no canal do próprio usuário)
 
 **Description:** Inicia o upload direto ao storage: valida título, tipo e tamanho, cria o vídeo como `draft` com `public_id` único antes de qualquer byte trafegar e devolve as URLs pré-assinadas das partes — a API nunca recebe o conteúdo do vídeo.
@@ -183,7 +183,7 @@ O teste de integração roda dentro do container com `S3_PUBLIC_ENDPOINT=http://
 ### SI-03.6 — Endpoint POST /videos/{publicId}/upload/complete (finalizar upload e enfileirar processamento)
 
 **Route:** POST /videos/{publicId}/upload/complete
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-complete.plan.md`
 **Authorization:** Owner
 
 **Description:** Finaliza o multipart, confere o tamanho real do objeto contra o declarado e, se tudo bate, move o vídeo de `draft` para `processing` e publica o job — é o gatilho automático do processamento.
@@ -219,7 +219,7 @@ O teste de integração roda dentro do container com `S3_PUBLIC_ENDPOINT=http://
 ### SI-03.7 — Endpoint DELETE /videos/{publicId}/upload (cancelar upload)
 
 **Route:** DELETE /videos/{publicId}/upload
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-cancel.plan.md`
 **Authorization:** Owner
 
 **Description:** Permite ao dono desistir de um upload em andamento: aborta o multipart no storage e remove o rascunho, sem deixar partes órfãs nem linhas `draft` no banco.
@@ -342,7 +342,7 @@ O teste de integração roda dentro do container com `S3_PUBLIC_ENDPOINT=http://
 ### SI-03.11 — Endpoint GET /videos/{publicId} (detalhe e acompanhamento de status)
 
 **Route:** GET /videos/{publicId}
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-detail.plan.md`
 **Authorization:** Owner
 
 **Description:** Expõe ao dono o estado do vídeo pela sua URL única — status, motivo de falha, metadados e thumbnail —, que é como o cliente acompanha o ciclo `draft → processing → ready | failed`.
@@ -374,7 +374,7 @@ O teste de integração roda dentro do container com `S3_PUBLIC_ENDPOINT=http://
 ### SI-03.12 — Endpoints GET /videos/{publicId}/stream e GET /videos/{publicId}/download
 
 **Route:** GET /videos/{publicId}/stream, GET /videos/{publicId}/download
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-stream-download.plan.md`
 **Authorization:** Owner (somente vídeo `ready`)
 
 **Description:** Entrega reprodução por streaming e download sem passar bytes pela API: devolve URLs pré-assinadas de leitura em que o storage atende `Range`/`206`, e uma variante com `Content-Disposition: attachment` para baixar o arquivo.
