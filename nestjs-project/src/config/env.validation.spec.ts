@@ -14,8 +14,15 @@ function baseEnv(): Record<string, string> {
   };
 }
 
-function validate(env: Record<string, string>) {
-  return envValidationSchema.validate(env, validationOptions);
+function validate(env: Record<string, string>): {
+  error?: { details: { path: (string | number)[] }[] };
+  value: Record<string, unknown>;
+} {
+  const result = envValidationSchema.validate(env, validationOptions);
+  return {
+    error: result.error,
+    value: result.value as Record<string, unknown>,
+  };
 }
 
 function errorKeys(env: Record<string, string>): string[] {

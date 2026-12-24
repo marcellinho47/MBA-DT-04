@@ -29,7 +29,13 @@ export const envValidationSchema = Joi.object({
   S3_BUCKET: Joi.string().default('streamtube-videos'),
   REDIS_HOST: Joi.string().default('redis'),
   REDIS_PORT: Joi.number().port().default(6379),
-  VIDEO_UPLOAD_URL_TTL_SECONDS: Joi.number().integer().positive().default(21600),
-  VIDEO_PLAYBACK_URL_TTL_SECONDS: Joi.number().integer().positive().default(3600),
+  VIDEO_UPLOAD_URL_TTL_SECONDS: Joi.number()
+    .integer()
+    .positive()
+    .default(21600),
+  VIDEO_PLAYBACK_URL_TTL_SECONDS: Joi.number()
+    .integer()
+    .positive()
+    .default(3600),
   VIDEO_DRAFT_TTL_HOURS: Joi.number().integer().positive().default(24),
 });
