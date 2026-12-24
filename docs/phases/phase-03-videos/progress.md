@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/15 completed
+**SIs:** 4/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -29,9 +29,11 @@
   - `metadata` is typed by `src/videos/video-metadata.types.ts` (ffprobe summary shape from the Data Model).
 
 ### SI-03.4 — Fila de processamento (BullMQ) e produtor de jobs
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4/4 passing (queue.module.spec.ts, video-processing.queue.integration-spec.ts against real Redis); no open handles; tsc and lint clean
+- **Observations:**
+  - **Version deviation:** `@nestjs/bullmq` downgraded from `^12.1.0` (plan/library-refs) to `^11.0.5`. Version 12.x and its dependency `@nestjs/bull-shared@12` ship ESM only (`"type": "module"`) and the project's Jest (ts-jest, CommonJS, no transform of `node_modules`) fails to load them with `SyntaxError: Unexpected token 'export'`. 11.0.5 is CommonJS, has peers `bullmq ^3–^6` and `@nestjs/* ^10–^11` (the project is on NestJS 11), and has the same API used here. Follow-up together with the `ioredis` one: refresh `library-refs.md` via `/plan-resolve`.
+  - The connection test confirms `host: 'redis'` / `port: 6379` (Compose service name).
 
 ### SI-03.5 — Endpoint POST /videos/uploads (iniciar upload com pré-cadastro em rascunho)
 - **Status:** pending
