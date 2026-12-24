@@ -51,6 +51,8 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 
 **Decision:** A (BullMQ on Redis)
 
+**Libraries:** bullmq, @nestjs/bullmq, ioredis
+
 ---
 
 ## TD-02: Local Object Storage Image
@@ -115,6 +117,8 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 
 **Decision:** A (One private bucket, per-video key prefix, presigned access only, two endpoints)
 
+**Libraries:** @aws-sdk/client-s3
+
 ---
 
 ## TD-04: 10GB Upload Protocol
@@ -145,6 +149,15 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 **Recommendation:** **Option A (presigned multipart, direct to storage)** — the only option where the API never carries video bytes while still working on AWS S3 for 10GB. Parameters to fix in planning: max size 10 GiB (10 737 418 240 bytes) validated at initiate and re-checked via `HeadObject` at completion; part size 64 MiB (10 GiB → 160 parts); presigned URL TTL bounded; incomplete uploads aborted on cancel/expiry. Depends on TD-03.
 
 **Decision:** A (Presigned S3 multipart upload, client → storage directly)
+
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+
+**Revisions:**
+
+- 2026-12-24 — Initiate (`POST /videos/uploads`) requires a client-provided `title` (1–100 chars); Phase 04 makes it editable. Rationale: resolves AMB-1 — the draft row needs a title before Phase 04 editing exists.
+- 2026-12-24 — Initiate accepts only `video/mp4`, `video/quicktime`, `video/webm` and `video/x-matroska` (declared content type); `ffprobe` in the worker is the final check and a non-video ends in `failed`. Rationale: resolves AMB-2 — early rejection of non-video files with the worker as the source of truth.
+- 2026-12-24 — Cancel endpoint aborts the multipart upload and deletes the draft row; a rejected `complete` (size mismatch with the declared size or above 10 GiB via `HeadObject`) aborts/deletes the object and marks the video `failed` with the reason; a repeatable BullMQ cleanup job aborts multipart uploads and deletes drafts left in `draft` for more than 24h. Rationale: resolves AMB-3 — defines cancel, rejection and abandonment outcomes.
+- 2026-12-24 — `UploadPart` presigned URL TTL = 6h, configurable via env (Joi-validated). Rationale: resolves AMB-4 — covers 64 MiB parts on slow connections.
 
 ---
 
@@ -234,6 +247,10 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 
 **Decision:** A (`execFile` on ffprobe/ffmpeg, reading the object via presigned GET URL)
 
+**Revisions:**
+
+- 2026-12-24 — Persisted metadata: typed columns for duration, width, height, size in bytes and content type, plus a `jsonb` column with the summarized `ffprobe` output (format and streams: codecs, bitrate, container). Rationale: resolves AMB-5 — typed columns for queryable fields, jsonb for the rest.
+
 ---
 
 ## TD-08: Unique Public Video Identifier (URL)
@@ -296,6 +313,12 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 
 **Decision:** B (Presigned GET URLs; storage serves Range/206 natively)
 
+**Libraries:** @aws-sdk/s3-request-presigner
+
+**Revisions:**
+
+- 2026-12-24 — Stream and download presigned URL TTL = 1h, configurable via env (Joi-validated). Rationale: resolves AMB-4 — covers one playback session.
+
 ---
 
 ## TD-10: Video Status Lifecycle and Failure Handling
@@ -321,6 +344,10 @@ Stack constraints inherited from prior decisions and the project plan: NestJS 11
 **Recommendation:** **Option A** — matches the required lifecycle one-to-one, keeps a single source of truth in the DB, and leaves publication state to Phase 04 as its own field.
 
 **Decision:** A (Single status enum `draft | processing | ready | failed` + bounded retries)
+
+**Revisions:**
+
+- 2026-12-24 — Transitions added: rejected `complete` → `failed` (with reason); cancelled drafts and drafts abandoned for more than 24h are deleted (not a status). Rationale: resolves AMB-3 — keeps the enum `draft | processing | ready | failed` unchanged.
 
 ---
 

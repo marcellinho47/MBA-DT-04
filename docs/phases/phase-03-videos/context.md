@@ -3,7 +3,7 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-04T11:07:38-03:00"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-24T09:28:29-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-24T09:53:38-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-04T11:07:38-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-04T11:07:38-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-04T11:07:38-03:00"
@@ -44,16 +44,20 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | phase | Backend | Background Job Queue Technology | decided | A (BullMQ on Redis) | — |
+| phase-03-videos/TD-01 | phase | Backend | Background Job Queue Technology | decided | A (BullMQ on Redis) | bullmq, @nestjs/bullmq, ioredis |
 | phase-03-videos/TD-02 | phase | Repo-wide | Local Object Storage Image | decided | A (Chainguard MinIO) | — |
-| phase-03-videos/TD-03 | phase | Backend | Storage Access Model (buckets, keys, endpoints) | decided | A (One private bucket, per-video key prefix, presigned access only, two endpoints) | — |
-| phase-03-videos/TD-04 | phase | Cross-layer | 10GB Upload Protocol | decided | A (Presigned S3 multipart upload, client → storage directly) | — |
+| phase-03-videos/TD-03 | phase | Backend | Storage Access Model (buckets, keys, endpoints) | decided | A (One private bucket, per-video key prefix, presigned access only, two endpoints) | @aws-sdk/client-s3 |
+| phase-03-videos/TD-04 | phase | Cross-layer | 10GB Upload Protocol | decided | A (Presigned S3 multipart upload, client → storage directly) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+|     └─ Last revision: 2026-12-24 — `UploadPart` presigned URL TTL = 6h, configurable via env (Joi-validated) | | | | | | |
 | phase-03-videos/TD-05 | phase | Backend | Processing Trigger After Upload | decided | A (API completion endpoint enqueues) | — |
 | phase-03-videos/TD-06 | phase | Repo-wide | Video Worker Runtime and Deployment | decided | A (Same codebase, second entrypoint, separate Compose service, shared image with FFmpeg) | — |
 | phase-03-videos/TD-07 | phase | Backend | FFmpeg Integration for Metadata and Thumbnail | decided | A (`execFile` on ffprobe/ffmpeg, reading the object via presigned GET URL) | — |
+|     └─ Last revision: 2026-12-24 — Persisted metadata: typed columns for duration, width, height, size in bytes… | | | | | | |
 | phase-03-videos/TD-08 | phase | Cross-layer | Unique Public Video Identifier (URL) | decided | B (Separate 11-char base64url `public_id`) | — |
-| phase-03-videos/TD-09 | phase | Cross-layer | Streaming and Download Delivery | decided | B (Presigned GET URLs; storage serves Range/206 natively) | — |
+| phase-03-videos/TD-09 | phase | Cross-layer | Streaming and Download Delivery | decided | B (Presigned GET URLs; storage serves Range/206 natively) | @aws-sdk/s3-request-presigner |
+|     └─ Last revision: 2026-12-24 — Stream and download presigned URL TTL = 1h, configurable via env (Joi-validated) | | | | | | |
 | phase-03-videos/TD-10 | phase | Backend | Video Status Lifecycle and Failure Handling | decided | A (Single status enum `draft \| processing \| ready \| failed` + bounded retries) | — |
+|     └─ Last revision: 2026-12-24 — Transitions added: rejected `complete` → `failed` (with reason); cancelled… | | | | | | |
 | phase-03-videos/TD-11 | phase | Backend | Access Policy for Stream and Download in Phase 03 | decided | A (Owner-only until Phase 04 publishes) | — |
 
 _Source files:_
@@ -79,7 +83,7 @@ _Source files:_
 ### phase-03-videos/TD-01
 
 **Recommendation:** it is the only option that gives a first-class NestJS integration *and* a real, separate queue container as drawn in `docs/diagrams/software-arch.mermaid`, with retries/backoff/stalled recovery built in; the cost is one Redis service in Compose. Option B is a credible alternative if avoiding a new service is preferred, at the price of running on a backend released five months ago.
-**Libraries:** —
+**Libraries:** bullmq, @nestjs/bullmq, ioredis
 
 ### phase-03-videos/TD-02
 
@@ -89,12 +93,18 @@ _Source files:_
 ### phase-03-videos/TD-03
 
 **Recommendation:** keeps draft content private (Phase 03 has no publish flow yet), requires no bucket policies and is the only model consistent with direct-to-storage upload (TD-04) and presigned delivery (TD-09). The bucket is created by a one-shot `minio-client` Compose service. Note for the Docker Networking rule: `S3_PUBLIC_ENDPOINT` is not a service-to-service host — it is only written into URLs returned to browsers; all server-side calls use `S3_ENDPOINT=http://minio:9000`.
-**Libraries:** —
+**Libraries:** @aws-sdk/client-s3
 
 ### phase-03-videos/TD-04
 
 **Recommendation:** the only option where the API never carries video bytes while still working on AWS S3 for 10GB. Parameters to fix in planning: max size 10 GiB (10 737 418 240 bytes) validated at initiate and re-checked via `HeadObject` at completion; part size 64 MiB (10 GiB → 160 parts); presigned URL TTL bounded; incomplete uploads aborted on cancel/expiry. Depends on TD-03.
-**Libraries:** —
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+
+**Revisions:**
+- 2026-12-24 — Initiate (`POST /videos/uploads`) requires a client-provided `title` (1–100 chars); Phase 04 makes it editable. Rationale: resolves AMB-1 — the draft row needs a title before Phase 04 editing exists.
+- 2026-12-24 — Initiate accepts only `video/mp4`, `video/quicktime`, `video/webm` and `video/x-matroska` (declared content type); `ffprobe` in the worker is the final check and a non-video ends in `failed`. Rationale: resolves AMB-2 — early rejection of non-video files with the worker as the source of truth.
+- 2026-12-24 — Cancel endpoint aborts the multipart upload and deletes the draft row; a rejected `complete` (size mismatch with the declared size or above 10 GiB via `HeadObject`) aborts/deletes the object and marks the video `failed` with the reason; a repeatable BullMQ cleanup job aborts multipart uploads and deletes drafts left in `draft` for more than 24h. Rationale: resolves AMB-3 — defines cancel, rejection and abandonment outcomes.
+- 2026-12-24 — `UploadPart` presigned URL TTL = 6h, configurable via env (Joi-validated). Rationale: resolves AMB-4 — covers 64 MiB parts on slow connections.
 
 ### phase-03-videos/TD-05
 
@@ -111,6 +121,9 @@ _Source files:_
 **Recommendation:** no deprecated dependency and no 10GB temp copy; Option C remains the fallback for files FFmpeg cannot seek over HTTP. Thumbnail frame at ~10% of duration (clamped for very short videos), JPEG, stored at `videos/{videoId}/thumbnail.jpg` (TD-03).
 **Libraries:** —
 
+**Revisions:**
+- 2026-12-24 — Persisted metadata: typed columns for duration, width, height, size in bytes and content type, plus a `jsonb` column with the summarized `ffprobe` output (format and streams: codecs, bitrate, container). Rationale: resolves AMB-5 — typed columns for queryable fields, jsonb for the rest.
+
 ### phase-03-videos/TD-08
 
 **Recommendation:** short, non-enumerable URLs with uniqueness enforced by a DB unique index, without adding a dependency; keeps the internal UUID PK pattern used by `users`/`channels`.
@@ -119,12 +132,18 @@ _Source files:_
 ### phase-03-videos/TD-09
 
 **Recommendation:** satisfies "no full download" through native Range support in storage while keeping the API out of the byte path; returning JSON (instead of a 302) keeps it compatible with the Bearer-token auth from Phase 02. HLS is a candidate for a future phase, not this one.
-**Libraries:** —
+**Libraries:** @aws-sdk/s3-request-presigner
+
+**Revisions:**
+- 2026-12-24 — Stream and download presigned URL TTL = 1h, configurable via env (Joi-validated). Rationale: resolves AMB-4 — covers one playback session.
 
 ### phase-03-videos/TD-10
 
 **Recommendation:** matches the required lifecycle one-to-one, keeps a single source of truth in the DB, and leaves publication state to Phase 04 as its own field.
 **Libraries:** —
+
+**Revisions:**
+- 2026-12-24 — Transitions added: rejected `complete` → `failed` (with reason); cancelled drafts and drafts abandoned for more than 24h are deleted (not a status). Rationale: resolves AMB-3 — keeps the enum `draft | processing | ready | failed` unchanged.
 
 ### phase-03-videos/TD-11
 

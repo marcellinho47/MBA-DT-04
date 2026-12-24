@@ -2,26 +2,31 @@
 kind: phase
 name: phase-03-videos
 status: dirty
-issue_count: 5
+issue_count: 0
 sources_mtime:
   docs/phases/phase-03-videos/context.md: "2026-12-24T09:41:02-03:00"
   docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-24T09:28:29-03:00"
 issues:
   - id: AMB-1
-    status: open
+    status: resolved
     summary: "Origem do título do vídeo no pré-cadastro como rascunho não definida"
+    resolved_by: phase-03-videos/TD-04
   - id: AMB-2
-    status: open
+    status: resolved
     summary: "Formatos/tipos de vídeo aceitos no início do upload não definidos"
+    resolved_by: phase-03-videos/TD-04
   - id: AMB-3
-    status: open
+    status: resolved
     summary: "Destino de upload cancelado, abandonado ou rejeitado no complete não definido"
+    resolved_by: phase-03-videos/TD-04
   - id: AMB-4
-    status: open
+    status: resolved
     summary: "TTLs das URLs pré-assinadas (upload, stream, download) não quantificados"
+    resolved_by: phase-03-videos/TD-04
   - id: AMB-5
-    status: open
+    status: resolved
     summary: "Conjunto e forma de persistência dos metadados extraídos não definidos"
+    resolved_by: phase-03-videos/TD-07
 advisories: []
 ---
 
@@ -35,11 +40,7 @@ _None._
 
 ### Ambiguities
 
-- **AMB-1** — A capacidade "Pré-cadastro automático do vídeo como rascunho ao iniciar o upload" cria a linha `videos` em `POST /videos/uploads` (`phase-03-videos/TD-04`), e o modelo de dados exige título, mas nenhuma fonte diz de onde ele vem: a edição de título só chega na Fase 04 ("Edição das informações do vídeo: título, descrição, categoria e thumbnail customizada"). Explicit choice: definir se o título é (a) enviado pelo cliente no início do upload (obrigatório, com limite de tamanho), (b) derivado do nome do arquivo, ou (c) opcional/nulo até a Fase 04.
-- **AMB-2** — A capacidade "Upload de vídeos com suporte a arquivos de até 10GB" fixa o tamanho (`phase-03-videos/TD-04`: 10 GiB), mas não quais arquivos são aceitos. Sem isso o DTO de início não tem regra de validação de tipo, e um arquivo que não é vídeo só falharia no `ffprobe` do worker (`phase-03-videos/TD-07`, `phase-03-videos/TD-10`). Explicit choice: definir (a) uma lista de MIME types/extensões aceitos validada no início, com o `ffprobe` como verificação final, ou (b) aceitar qualquer arquivo e deixar o `ffprobe` decidir (vídeo vai para `failed`).
-- **AMB-3** — `phase-03-videos/TD-04` diz "incomplete uploads aborted on cancel/expiry" e "re-checked via `HeadObject` at completion", mas não define o mecanismo nem o efeito sobre o rascunho: se existe um endpoint de cancelamento, quem detecta upload expirado (job agendado, regra de ciclo de vida do storage ou nada nesta fase) e o que acontece com a linha `videos` quando o `complete` é rejeitado por tamanho (fica `draft`, vai para `failed` ou é removida). O ciclo de `phase-03-videos/TD-10` só cobre `draft → processing → ready/failed`. Explicit choice: definir o comportamento de cancelamento, de expiração e de `complete` rejeitado, incluindo o status resultante e a limpeza do multipart/objeto.
-- **AMB-4** — `phase-03-videos/TD-04` ("presigned URL TTL bounded") e `phase-03-videos/TD-09` ("short-lived presigned GET URLs") não quantificam as validades. Elas são contrato entre o env schema (Joi), o `.env.example` e a resposta `{ url, expiresAt }`. Um TTL curto demais nas URLs de parte quebra uploads lentos de 10GB; um TTL de stream curto demais interrompe a reprodução. Explicit choice: fixar os valores (ou faixas) de TTL para as URLs de `UploadPart`, de stream e de download, e se são configuráveis por variável de ambiente.
-- **AMB-5** — A capacidade "Processamento automático do vídeo após upload (extração de duração e metadados)" não diz quais metadados persistir além da duração, nem como (`phase-03-videos/TD-07` só define a extração via `ffprobe` JSON). Isso define o Data Model da tabela `videos`. Explicit choice: definir os campos (ex.: duração, largura/altura, codecs de vídeo/áudio, bitrate, tamanho, container) e se ficam em colunas tipadas, em uma coluna `jsonb` ou em uma combinação das duas.
+_None._
 
 ### Missing Decisions
 
@@ -59,4 +60,8 @@ _None._
 
 ## Resolved Issues
 
-_No issues resolved yet._
+- **AMB-1** _(resolved_by phase-03-videos/TD-04)_ — Título enviado pelo cliente no início do upload (1–100 caracteres), obrigatório; editável a partir da Fase 04. Registrado como Revision em TD-04.
+- **AMB-2** _(resolved_by phase-03-videos/TD-04)_ — Aceitos `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska` no início; `ffprobe` no worker é a verificação final (não-vídeo → `failed`). Revision em TD-04.
+- **AMB-3** _(resolved_by phase-03-videos/TD-04)_ — Endpoint de cancelamento aborta o multipart e remove o rascunho; `complete` rejeitado aborta/apaga o objeto e marca `failed` com motivo; job agendado no BullMQ remove rascunhos parados há mais de 24h. Revisions em TD-04 e TD-10.
+- **AMB-4** _(resolved_by phase-03-videos/TD-04)_ — TTL de 6h para URLs de `UploadPart` e de 1h para stream/download, configuráveis por env validado no Joi. Revisions em TD-04 e TD-09.
+- **AMB-5** _(resolved_by phase-03-videos/TD-07)_ — Colunas tipadas (duração, largura, altura, tamanho em bytes, content type) + coluna `jsonb` com a saída resumida do `ffprobe`. Revision em TD-07.
