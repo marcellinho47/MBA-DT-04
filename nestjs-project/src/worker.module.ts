@@ -8,6 +8,7 @@ import {
 import { MediaModule } from './media/media.module';
 import { QueueModule } from './queue/queue.module';
 import { StorageModule } from './storage/storage.module';
+import { UploadCleanupWorkerModule } from './videos/upload-cleanup/upload-cleanup-worker.module';
 import { VideoProcessingWorkerModule } from './videos/video-processing/video-processing-worker.module';
 
 /**
@@ -22,6 +23,7 @@ import { VideoProcessingWorkerModule } from './videos/video-processing/video-pro
     StorageModule,
     MediaModule,
     VideoProcessingWorkerModule,
+    UploadCleanupWorkerModule,
   ],
 })
 export class WorkerModule {}

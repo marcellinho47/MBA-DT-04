@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './video-status.enum';
@@ -57,5 +57,13 @@ export class VideosService {
       status: VideoStatus.DRAFT,
     });
     return result.affected === 1;
+  }
+
+  /** Drafts created before `createdBefore` (served by the (status, created_at) index). */
+  async findDraftsCreatedBefore(createdBefore: Date): Promise<Video[]> {
+    return this.videoRepository.find({
+      where: { status: VideoStatus.DRAFT, created_at: LessThan(createdBefore) },
+      order: { created_at: 'ASC' },
+    });
   }
 }

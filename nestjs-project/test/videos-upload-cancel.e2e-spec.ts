@@ -45,11 +45,12 @@ describe('videos-upload-cancel', () => {
     return req.send();
   }
 
-  async function listedUploadIds(videoId: string): Promise<string[]> {
+  async function listedUploadIds(sourceKey: string): Promise<string[]> {
     const listed = await ctx.app.get<S3Client>(STORAGE_CLIENTS.INTERNAL).send(
       new ListMultipartUploadsCommand({
         Bucket: storageConfig().bucket,
-        Prefix: `videos/${videoId}/`,
+        // MinIO lists multipart uploads only for an exact object key.
+        Prefix: sourceKey,
       }),
     );
     return (listed.Uploads ?? []).map((u) => u.UploadId ?? '');
@@ -62,6 +63,9 @@ describe('videos-upload-cancel', () => {
     const video = await videoRepository.findOneByOrFail({
       public_id: publicId,
     });
+    await expect(listedUploadIds(video.source_key)).resolves.toContain(
+      video.upload_id,
+    );
 
     const res = await cancel(publicId, owner.accessToken);
 
@@ -70,7 +74,7 @@ describe('videos-upload-cancel', () => {
     await expect(
       videoRepository.findOneBy({ public_id: publicId }),
     ).resolves.toBeNull();
-    await expect(listedUploadIds(video.id)).resolves.not.toContain(
+    await expect(listedUploadIds(video.source_key)).resolves.not.toContain(
       video.upload_id,
     );
 

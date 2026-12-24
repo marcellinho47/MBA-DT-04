@@ -189,18 +189,25 @@ describe('VideoUploadsService (integration, DB + MinIO + Redis)', () => {
       public_id: publicId,
     });
 
+    const listUploadIds = async (): Promise<(string | undefined)[]> => {
+      const listed = await moduleRef
+        .get<S3Client>(STORAGE_CLIENTS.INTERNAL)
+        .send(
+          new ListMultipartUploadsCommand({
+            Bucket: storageConfig().bucket,
+            // MinIO lists multipart uploads only for an exact object key.
+            Prefix: video.source_key,
+          }),
+        );
+      return (listed.Uploads ?? []).map((u) => u.UploadId);
+    };
+    await expect(listUploadIds()).resolves.toContain(video.upload_id);
+
     await service.cancel(channel.user_id, publicId);
 
     await expect(
       videoRepository.findOneBy({ id: video.id }),
     ).resolves.toBeNull();
-    const listed = await moduleRef.get<S3Client>(STORAGE_CLIENTS.INTERNAL).send(
-      new ListMultipartUploadsCommand({
-        Bucket: storageConfig().bucket,
-        Prefix: `videos/${video.id}/`,
-      }),
-    );
-    const uploadIds = (listed.Uploads ?? []).map((u) => u.UploadId);
-    expect(uploadIds).not.toContain(video.upload_id);
+    await expect(listUploadIds()).resolves.not.toContain(video.upload_id);
   });
 });

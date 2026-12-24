@@ -40,6 +40,19 @@ export async function generateTestMp4(): Promise<Buffer> {
 
 export const NOT_A_VIDEO_BYTES = Buffer.from('not a video\n'.repeat(64));
 
+/** Seeds a user and its channel; returns the channel. */
+export async function seedChannel(dataSource: DataSource): Promise<Channel> {
+  const suffix = randomUUID().slice(0, 8);
+  const user = await dataSource
+    .getRepository(User)
+    .save({ email: `worker-${suffix}@example.com`, password: 'hashed' });
+  return dataSource.getRepository(Channel).save({
+    name: 'Worker channel',
+    nickname: `worker-${suffix}`,
+    user_id: user.id,
+  });
+}
+
 /**
  * Seeds a user, its channel and a `processing` video whose source object
  * holds `body`, i.e. the state right after `POST .../upload/complete`.
@@ -49,21 +62,13 @@ export async function seedProcessingVideo(
   storage: StorageService,
   body: Buffer,
 ): Promise<Video> {
-  const suffix = randomUUID().slice(0, 8);
-  const user = await dataSource
-    .getRepository(User)
-    .save({ email: `worker-${suffix}@example.com`, password: 'hashed' });
-  const channel = await dataSource.getRepository(Channel).save({
-    name: 'Worker channel',
-    nickname: `worker-${suffix}`,
-    user_id: user.id,
-  });
+  const channel = await seedChannel(dataSource);
   const id = randomUUID();
   const sourceKey = videoSourceKey(id);
   await storage.putObject(sourceKey, body, 'video/mp4');
   return dataSource.getRepository(Video).save({
     id,
-    public_id: suffix.padEnd(11, '0'),
+    public_id: id.replace(/-/g, '').slice(0, 11),
     channel_id: channel.id,
     title: 'Processing video',
     status: VideoStatus.PROCESSING,

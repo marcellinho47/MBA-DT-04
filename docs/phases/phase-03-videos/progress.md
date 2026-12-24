@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 9/15 completed
+**SIs:** 10/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -84,9 +84,13 @@
   - The `nest start --watch` in the `video-worker` container does not see file changes made from Windows on the bind mount; after code changes the container needs `docker compose restart video-worker` (about 10–13 minutes to compile). Polling `watchOptions` would fix this at a CPU cost; left as a follow-up.
 
 ### SI-03.10 — Limpeza automática de uploads abandonados
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** upload-cleanup.service.integration-spec 4/4, upload-cleanup-scheduler.service.integration-spec 2/2; regressions worker.module.spec, video-processing.service.integration-spec, video-uploads.service.integration-spec 5/5 and videos-upload-cancel e2e 3/3; tsc and eslint clean. Checked in Compose after `docker compose restart video-worker`: Redis holds exactly one scheduler `cleanup-abandoned-uploads` with `every: 3600000`, and its first run completed
+- **Observations:**
+  - Added `VideosService.findDraftsCreatedBefore(date)` (status + created_at, served by the `(status, created_at)` index); the cleanup reuses `deleteDraft` from SI-03.7.
+  - `UploadCleanupWorkerModule` also registers `Channel` and `User` in `forFeature` for the same autoLoadEntities reason as SI-03.9.
+  - MinIO's `ListMultipartUploads` only returns uploads when `Prefix` is the exact object key; with `videos/{id}/` it always returned an empty list, so the SI-03.7 "upload no longer listed" checks (cancel integration test and e2e) passed trivially. They now list by `source_key` and also assert that the upload is listed before the cancel.
+  - `seedChannel` was extracted in `src/test/video-test-media.ts` and reused by `seedProcessingVideo`.
 
 ### SI-03.11 — Endpoint GET /videos/{publicId} (detalhe e acompanhamento de status)
 - **Status:** pending
