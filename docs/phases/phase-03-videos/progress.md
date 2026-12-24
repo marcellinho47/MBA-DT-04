@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/15 completed
+**SIs:** 5/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -36,9 +36,13 @@
   - The connection test confirms `host: 'redis'` / `port: 6379` (Compose service name).
 
 ### SI-03.5 — Endpoint POST /videos/uploads (iniciar upload com pré-cadastro em rascunho)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 25/25 unit+integration passing (public-id.util.spec, video-uploads.service.spec, video-uploads.service.integration-spec, videos.module.spec, channels.service.integration-spec + existing video suites); e2e `test/videos-uploads-initiate.e2e-spec.ts` 7/7 (from `specs/videos-uploads-initiate.plan.md`); full e2e regression 59/59; tsc and lint clean
+- **Observations:**
+  - `QueueModule` (SI-03.4) was not registered in `AppModule`; registered it here because `VideosModule` now imports `VideoProcessingQueueModule`, which needs the shared BullMQ connection.
+  - The pg unique-violation check for `public_id` duplicates the private helper in `channels.service.ts`. Follow-up (out of scope): extract a shared `isPgUniqueViolationOnColumn` util in `src/database/`.
+  - A user without a channel throws a plain `Error` (500): every user gets a channel at registration, so it is a data-integrity invariant, not a catalog error.
+  - Controller already carries the swagger decorators required by the controller rule; `openapi.json` is regenerated in SI-03.13.
 
 ### SI-03.6 — Endpoint POST /videos/{publicId}/upload/complete (finalizar upload e enfileirar processamento)
 - **Status:** pending
