@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/15 completed
+**SIs:** 8/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -62,9 +62,15 @@
   - The e2e run with `--detectOpenHandles` reports a `CustomGC` handle from `@css-inline/css-inline` (via the mailer module), not from the videos code.
 
 ### SI-03.8 — Worker de vídeo: segundo entrypoint, serviço no Compose e integração com FFmpeg
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 8/8 passing (ffprobe-summary.spec.ts 4, media-probe.service.integration-spec.ts 3, worker.module.spec.ts 1); regression app.controller.spec + videos.module.spec 2/2, app.e2e 1/1; tsc and eslint clean. ACs checked by hand: `video-worker` runs separate from `nestjs-api` with no published port, logs show TypeORM initialized and "Video worker started" with no errors, `docker compose stop video-worker` exits 0
+- **Observations:**
+  - The ConfigModule and TypeORM root options moved to `src/config/root-modules.options.ts`, shared by `AppModule` and `WorkerModule`, so both processes validate the same env and connect the same way (avoids a duplicated copy that could drift).
+  - `start:worker:dev` adds `--path tsconfig.worker.json` (outDir `dist-worker/`, gitignored and excluded in the tsconfigs): with `deleteOutDir: true`, a second `nest start --watch` on the same bind mount would wipe the API's `dist/`.
+  - `docker compose stop` returned 143 because npm and the Nest CLI die on SIGTERM; the `video-worker` command is a bash wrapper (`set -m` + trap) that forwards SIGTERM to the process group, waits for every process to exit and then exits 0. `init: true` and `stop_grace_period: 30s` were added.
+  - The worker opens no Redis connection yet (no queue registered in it); that starts with the processor in SI-03.9.
+  - The first `nest start --watch` compile in the container takes about 10–13 minutes on the Windows bind mount.
+  - The ffprobe fixtures (`src/media/__fixtures__/`) are real ffprobe 5.1 output from files generated with lavfi; the summary whitelists fields so `format.filename` (the presigned URL with its signature) is never persisted.
 
 ### SI-03.9 — Processamento automático: metadados, thumbnail e ciclo de status
 - **Status:** pending

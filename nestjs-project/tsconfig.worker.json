@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // Separate output so the worker watcher (deleteOutDir) never wipes the
+    // API's dist/ when both dev processes run on the same bind mount.
+    "outDir": "./dist-worker"
+  }
+}

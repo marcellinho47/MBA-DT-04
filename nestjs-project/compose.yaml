@@ -17,6 +17,36 @@ services:
       minio-init:
         condition: service_completed_successfully
 
+  video-worker:
+    # Second entrypoint of the same code base (TD-06): consumes the processing
+    # queue, runs ffprobe/ffmpeg and exposes no HTTP port.
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # npm and the Nest CLI die on SIGTERM themselves (exit 143) before the
+    # worker finishes closing. The wrapper forwards the signal to the whole
+    # process group, waits for every process (including the Node worker
+    # running its shutdown hooks) to exit, then reports a clean stop.
+    command:
+      - bash
+      - -c
+      - >-
+        set -m;
+        npm run start:worker:dev & child=$$!;
+        trap 'kill -TERM -- -$$child 2>/dev/null; while kill -0 -- -$$child 2>/dev/null; do sleep 0.2; done; exit 0' TERM INT;
+        wait $$child
+    init: true
+    stop_grace_period: 30s
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
   db:
     image: postgres:17
     ports:
