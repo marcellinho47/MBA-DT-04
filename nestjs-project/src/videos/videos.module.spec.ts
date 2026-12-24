@@ -14,6 +14,7 @@ import { Video } from './entities/video.entity';
 import { VideoUploadsService } from './video-uploads.service';
 import { VideosController } from './videos.controller';
 import { VideosModule } from './videos.module';
+import { VideosService } from './videos.service';
 
 const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken, Video];
 
@@ -35,6 +36,7 @@ describe('VideosModule', () => {
 
     expect(module.get(getRepositoryToken(Video))).toBeDefined();
     expect(module.get(VideoUploadsService)).toBeInstanceOf(VideoUploadsService);
+    expect(module.get(VideosService)).toBeInstanceOf(VideosService);
     expect(module.get(VideosController)).toBeInstanceOf(VideosController);
     await module.close();
   });

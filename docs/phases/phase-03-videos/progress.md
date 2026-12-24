@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/15 completed
+**SIs:** 6/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -45,9 +45,12 @@
   - Controller already carries the swagger decorators required by the controller rule; `openapi.json` is regenerated in SI-03.13.
 
 ### SI-03.6 — Endpoint POST /videos/{publicId}/upload/complete (finalizar upload e enfileirar processamento)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 29/29 unit+integration under `src/videos` (video-uploads.service.spec with the `complete` branches, video-uploads.service.integration-spec against real DB + MinIO + Redis, videos.module.spec); e2e `test/videos-upload-complete.e2e-spec.ts` 7/7 (from `specs/videos-upload-complete.plan.md`) + `videos-uploads-initiate` 7/7; no open handles; tsc and lint clean
+- **Observations:**
+  - `VideosService` also exposes `transition(id, from, changes)` (guarded `UPDATE ... WHERE status = from`, returns whether this call performed it) and `findById`, to be reused by the worker (SI-03.9) and cleanup (SI-03.10) instead of duplicating the guarded update.
+  - A `draft` whose `upload_id` is already null is treated as `VIDEO_NOT_IN_DRAFT` (no multipart left to complete).
+  - Created the shared e2e helper `test/helpers/videos-e2e.ts` (app bootstrap with the `main.ts` pipes/filters, confirmed user + channel + login, `initiateAndUpload`, state reset of DB/storage/queue/throttler) for the remaining `/videos` e2e suites. The SI-03.5 e2e file keeps its own inline setup; migrating it to the helper is an optional cleanup.
 
 ### SI-03.7 — Endpoint DELETE /videos/{publicId}/upload (cancelar upload)
 - **Status:** pending

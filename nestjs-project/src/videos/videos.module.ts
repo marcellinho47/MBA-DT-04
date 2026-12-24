@@ -6,6 +6,7 @@ import { Video } from './entities/video.entity';
 import { VideoProcessingQueueModule } from './video-processing/video-processing-queue.module';
 import { VideoUploadsService } from './video-uploads.service';
 import { VideosController } from './videos.controller';
+import { VideosService } from './videos.service';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { VideosController } from './videos.controller';
     VideoProcessingQueueModule,
   ],
   controllers: [VideosController],
-  providers: [VideoUploadsService],
+  providers: [VideosService, VideoUploadsService],
   exports: [TypeOrmModule],
 })
 export class VideosModule {}

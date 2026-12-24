@@ -5,17 +5,29 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { ChannelsService } from '../channels/channels.service';
 import videosConfig from '../config/videos.config';
+import { StorageMultipartRejectedError } from '../storage/storage.errors';
 import { StorageService } from '../storage/storage.service';
+import { CompleteUploadDto } from './dto/complete-upload.dto';
+import { CompleteUploadResponseDto } from './dto/complete-upload-response.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
 import { InitiateUploadResponseDto } from './dto/initiate-upload-response.dto';
 import { Video } from './entities/video.entity';
 import { generatePublicId } from './public-id.util';
+import { VideoProcessingQueue } from './video-processing/video-processing.queue';
 import {
+  MAX_VIDEO_SIZE_BYTES,
   PUBLIC_ID_MAX_ATTEMPTS,
   UPLOAD_PART_SIZE_BYTES,
   videoSourceKey,
 } from './upload.constants';
 import { VideoStatus } from './video-status.enum';
+import {
+  InvalidUploadPartsException,
+  UploadSizeMismatchException,
+  VideoNotFoundException,
+  VideoNotInDraftException,
+} from './videos.exceptions';
+import { VideosService } from './videos.service';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const PUBLIC_ID_COLUMN = 'public_id';
@@ -41,6 +53,8 @@ export class VideoUploadsService {
     private readonly videoRepository: Repository<Video>,
     private readonly channelsService: ChannelsService,
     private readonly storageService: StorageService,
+    private readonly videosService: VideosService,
+    private readonly videoProcessingQueue: VideoProcessingQueue,
     @Inject(videosConfig.KEY)
     private readonly config: ConfigType<typeof videosConfig>,
   ) {}
@@ -100,6 +114,71 @@ export class VideoUploadsService {
       parts,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
     };
+  }
+
+  /**
+   * Assembles the uploaded parts, checks the real object size against the
+   * declared one and moves the video to `processing`, which publishes the
+   * processing job (TD-05). Idempotent for `processing`/`ready` videos.
+   */
+  async complete(
+    userId: string,
+    publicId: string,
+    dto: CompleteUploadDto,
+  ): Promise<CompleteUploadResponseDto> {
+    const video = await this.videosService.findOwnedOrFail(userId, publicId);
+
+    if (
+      video.status === VideoStatus.PROCESSING ||
+      video.status === VideoStatus.READY
+    ) {
+      return { publicId: video.public_id, status: video.status };
+    }
+    if (video.status !== VideoStatus.DRAFT || !video.upload_id) {
+      throw new VideoNotInDraftException();
+    }
+
+    try {
+      await this.storageService.completeMultipartUpload(
+        video.source_key,
+        video.upload_id,
+        dto.parts,
+      );
+    } catch (err) {
+      if (err instanceof StorageMultipartRejectedError) {
+        throw new InvalidUploadPartsException();
+      }
+      throw err;
+    }
+
+    const stored = await this.storageService.headObject(video.source_key);
+    const actualSize = stored?.sizeBytes ?? 0;
+    if (actualSize !== video.size_bytes || actualSize > MAX_VIDEO_SIZE_BYTES) {
+      await this.storageService.deleteObject(video.source_key);
+      await this.videosService.transition(video.id, VideoStatus.DRAFT, {
+        status: VideoStatus.FAILED,
+        failure_reason: `UPLOAD_SIZE_MISMATCH: declared ${video.size_bytes} bytes, received ${actualSize}`,
+        upload_id: null,
+      });
+      throw new UploadSizeMismatchException();
+    }
+
+    const moved = await this.videosService.transition(
+      video.id,
+      VideoStatus.DRAFT,
+      { status: VideoStatus.PROCESSING, upload_id: null },
+    );
+    if (moved) {
+      await this.videoProcessingQueue.enqueue(video.id);
+      return { publicId: video.public_id, status: VideoStatus.PROCESSING };
+    }
+
+    // A concurrent call changed the status first: report what it left.
+    const current = await this.videosService.findById(video.id);
+    if (!current) {
+      throw new VideoNotFoundException();
+    }
+    return { publicId: current.public_id, status: current.status };
   }
 
   private async persistDraft(
