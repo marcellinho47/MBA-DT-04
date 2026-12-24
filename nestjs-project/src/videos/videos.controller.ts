@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,13 +22,18 @@ import { CompleteUploadDto } from './dto/complete-upload.dto';
 import { CompleteUploadResponseDto } from './dto/complete-upload-response.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
 import { InitiateUploadResponseDto } from './dto/initiate-upload-response.dto';
+import { VideoDetailResponseDto } from './dto/video-detail-response.dto';
 import { VideoUploadsService } from './video-uploads.service';
+import { VideosService } from './videos.service';
 
 @ApiTags('videos')
 @ApiBearerAuth('access-token')
 @Controller('videos')
 export class VideosController {
-  constructor(private readonly videoUploadsService: VideoUploadsService) {}
+  constructor(
+    private readonly videoUploadsService: VideoUploadsService,
+    private readonly videosService: VideosService,
+  ) {}
 
   @Post('uploads')
   @HttpCode(HttpStatus.CREATED)
@@ -134,5 +140,33 @@ export class VideosController {
     @Param('publicId') publicId: string,
   ): Promise<void> {
     await this.videoUploadsService.cancel(user.sub, publicId);
+  }
+
+  @Get(':publicId')
+  @ApiOperation({
+    summary: 'Get a video',
+    description:
+      "Returns the owner's view of a video: status (draft, processing, ready or failed), failure reason, file data, extracted metadata and a short-lived thumbnail URL. Used to follow the processing cycle.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Video found',
+    type: VideoDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async getVideo(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<VideoDetailResponseDto> {
+    return this.videosService.getDetail(user.sub, publicId);
   }
 }

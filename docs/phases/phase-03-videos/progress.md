@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 10/15 completed
+**SIs:** 11/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -93,9 +93,14 @@
   - `seedChannel` was extracted in `src/test/video-test-media.ts` and reused by `seedProcessingVideo`.
 
 ### SI-03.11 — Endpoint GET /videos/{publicId} (detalhe e acompanhamento de status)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** `npx jest src/videos` 63/63 (12 suites, including videos.service.integration-spec 3/3); e2e videos-detail 5/5 + videos-upload-cancel 3/3; tsc and eslint clean; no open handles
+- **Observations:**
+  - The response DTO is `src/videos/dto/video-detail-response.dto.ts` (the plan says `video-detail.response.ts`): the `.dto.ts` suffix matches the other DTOs and is what the Swagger CLI plugin picks up.
+  - `VideosService` now also injects `StorageService` and `videosConfig` (to sign `thumbnailUrl` with `VIDEO_PLAYBACK_URL_TTL_SECONDS`); the processing integration specs now load `videosConfig`.
+  - The SI-03.7 e2e `cancel-aborta-multipart-e-remove-draft` now asserts `error: "VIDEO_NOT_FOUND"` on the GET after the cancel, as noted in SI-03.7.
+  - Added `seedVideoRow` and `TINY_JPEG` to `src/test/video-test-media.ts` for seeding videos in a given state.
+  - Non-owners get `404 VIDEO_NOT_FOUND` (TD-11, not `403`) so a `publicId` cannot be probed for existence; the user questioned this during the SI and confirmed keeping `404`.
 
 ### SI-03.12 — Endpoints GET /videos/{publicId}/stream e GET /videos/{publicId}/download
 - **Status:** pending

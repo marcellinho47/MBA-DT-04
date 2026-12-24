@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import videosConfig from '../config/videos.config';
+import { StorageService } from '../storage/storage.service';
+import type { VideoDetailResponseDto } from './dto/video-detail-response.dto';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './video-status.enum';
 import { VideoNotFoundException } from './videos.exceptions';
@@ -11,7 +15,42 @@ export class VideosService {
   constructor(
     @InjectRepository(Video)
     private readonly videoRepository: Repository<Video>,
+    private readonly storageService: StorageService,
+    @Inject(videosConfig.KEY)
+    private readonly config: ConfigType<typeof videosConfig>,
   ) {}
+
+  /**
+   * Owner view of a video, used to follow draft → processing → ready | failed.
+   * The thumbnail is exposed only as a short-lived presigned URL (TD-09).
+   */
+  async getDetail(
+    userId: string,
+    publicId: string,
+  ): Promise<VideoDetailResponseDto> {
+    const video = await this.findOwnedOrFail(userId, publicId);
+    const thumbnailUrl = video.thumbnail_key
+      ? await this.storageService.presignGetUrl(
+          video.thumbnail_key,
+          this.config.playbackUrlTtlSeconds,
+        )
+      : null;
+    return {
+      publicId: video.public_id,
+      title: video.title,
+      status: video.status,
+      failureReason: video.failure_reason,
+      originalFilename: video.original_filename,
+      contentType: video.content_type,
+      sizeBytes: video.size_bytes,
+      durationSeconds: video.duration_seconds,
+      width: video.width,
+      height: video.height,
+      thumbnailUrl,
+      createdAt: video.created_at.toISOString(),
+      updatedAt: video.updated_at.toISOString(),
+    };
+  }
 
   /**
    * Owner-only lookup used by every `/videos/{publicId}` route. A video of

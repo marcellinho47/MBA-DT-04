@@ -7,6 +7,7 @@ import { RefreshToken } from '../../auth/entities/refresh-token.entity';
 import { VerificationToken } from '../../auth/entities/verification-token.entity';
 import { Channel } from '../../channels/entities/channel.entity';
 import storageConfig from '../../config/storage.config';
+import videosConfig from '../../config/videos.config';
 import { MediaModule } from '../../media/media.module';
 import { StorageModule } from '../../storage/storage.module';
 import { StorageService } from '../../storage/storage.service';
@@ -38,7 +39,10 @@ describe('VideoProcessingService (integration, DB + MinIO + ffmpeg)', () => {
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot({ isGlobal: true, load: [storageConfig] }),
+        ConfigModule.forRoot({
+          isGlobal: true,
+          load: [storageConfig, videosConfig],
+        }),
         TypeOrmModule.forRoot(
           createTestDataSource(ALL_ENTITIES, { synchronize: false }).options,
         ),

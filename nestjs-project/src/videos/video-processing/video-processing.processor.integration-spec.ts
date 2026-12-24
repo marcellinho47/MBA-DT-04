@@ -9,6 +9,7 @@ import { VerificationToken } from '../../auth/entities/verification-token.entity
 import { Channel } from '../../channels/entities/channel.entity';
 import redisConfig from '../../config/redis.config';
 import storageConfig from '../../config/storage.config';
+import videosConfig from '../../config/videos.config';
 import { MediaProbeService } from '../../media/media-probe.service';
 import {
   PROCESS_VIDEO_JOB,
@@ -46,7 +47,7 @@ describe('VideoProcessingProcessor (integration, Redis + DB + MinIO + ffmpeg)', 
       imports: [
         ConfigModule.forRoot({
           isGlobal: true,
-          load: [storageConfig, redisConfig],
+          load: [storageConfig, redisConfig, videosConfig],
         }),
         TypeOrmModule.forRoot(
           createTestDataSource(ALL_ENTITIES, { synchronize: false }).options,

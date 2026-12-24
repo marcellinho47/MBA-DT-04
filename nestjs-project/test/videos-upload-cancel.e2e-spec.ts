@@ -78,12 +78,11 @@ describe('videos-upload-cancel', () => {
       video.upload_id,
     );
 
-    // GET /videos/{publicId} arrives in SI-03.11; until then the 404 comes
-    // from the missing route rather than from VIDEO_NOT_FOUND.
     const detail = await request(ctx.app.getHttpServer())
       .get(`/videos/${publicId}`)
       .set('Authorization', `Bearer ${owner.accessToken}`);
     expect(detail.status).toBe(404);
+    expect(bodyOf<ErrorBody>(detail).error).toBe('VIDEO_NOT_FOUND');
   });
 
   // 2. Rejeições

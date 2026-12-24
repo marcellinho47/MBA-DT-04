@@ -9,7 +9,7 @@ import { Channel } from '../channels/entities/channel.entity';
 import type { StorageService } from '../storage/storage.service';
 import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
-import { videoSourceKey } from '../videos/upload.constants';
+import { videoSourceKey, videoThumbnailKey } from '../videos/upload.constants';
 import { VideoStatus } from '../videos/video-status.enum';
 
 const execFileAsync = promisify(execFile);
@@ -78,4 +78,47 @@ export async function seedProcessingVideo(
     source_key: sourceKey,
     upload_id: null,
   });
+}
+
+/** A tiny valid JPEG (SOI + EOI markers) for thumbnail fixtures. */
+export const TINY_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+/**
+ * Inserts a `videos` row for `channelId` in the given state. For `ready`
+ * videos with `withThumbnail`, a JPEG is stored at the thumbnail key and the
+ * extracted metadata columns are filled (2 s, 320x240).
+ */
+export async function seedVideoRow(
+  dataSource: DataSource,
+  storage: StorageService,
+  channelId: string,
+  overrides: Partial<Video> & { withThumbnail?: boolean } = {},
+): Promise<Video> {
+  const { withThumbnail = false, ...fields } = overrides;
+  const id = randomUUID();
+  const video: Partial<Video> = {
+    id,
+    public_id: id.replace(/-/g, '').slice(0, 11),
+    channel_id: channelId,
+    title: 'Seeded video',
+    status: VideoStatus.PROCESSING,
+    original_filename: 'clip.mp4',
+    content_type: 'video/mp4',
+    size_bytes: 1024,
+    source_key: videoSourceKey(id),
+    upload_id: null,
+    ...fields,
+  };
+  if (withThumbnail) {
+    const thumbnailKey = videoThumbnailKey(id);
+    await storage.putObject(thumbnailKey, TINY_JPEG, 'image/jpeg');
+    Object.assign(video, {
+      thumbnail_key: thumbnailKey,
+      duration_seconds: 2,
+      width: 320,
+      height: 240,
+      processed_at: new Date(),
+    });
+  }
+  return dataSource.getRepository(Video).save(video);
 }
