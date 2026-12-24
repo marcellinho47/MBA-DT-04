@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/15 completed
+**SIs:** 9/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -73,9 +73,15 @@
   - The ffprobe fixtures (`src/media/__fixtures__/`) are real ffprobe 5.1 output from files generated with lavfi; the summary whitelists fields so `format.filename` (the presigned URL with its signature) is never persisted.
 
 ### SI-03.9 — Processamento automático: metadados, thumbnail e ciclo de status
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 32/32 passing across the SI set (video-processing.service.spec 15, video-processing.service.integration-spec 3, video-processing.processor.integration-spec 2, plus media, queue and worker.module regressions); videos-upload-complete e2e 7/7 with the new queue prefix; tsc and eslint clean
+- **Observations:**
+  - Tests now use their own BullMQ prefix (`QUEUE_PREFIX`, default `bull`; `src/test/jest-setup-env.ts` sets `streamtube-test` for both Jest configs). The Compose `video-worker` shares Redis and the database with the tests and would otherwise consume test jobs, which makes the SI-03.6 e2e (job still queued) and the processor test flaky. `queue.module.spec` asserts the prefix.
+  - `MediaProbeService.probe` (SI-03.8) now throws `MediaNotRecognizedError` when ffprobe reports "Invalid data found when processing input", so a text file ends as `NOT_A_VIDEO` without retries while storage/network errors keep retrying.
+  - `VideoProcessingWorkerModule` registers `Video`, `Channel` and `User` in `forFeature`: with `autoLoadEntities`, TypeORM needs the whole relation graph or the worker fails at boot with "Entity metadata for Video#channel was not found".
+  - Fix loop 1: missing entities in the worker (see above), processor test teardown closed Redis before `obliterate`, a cross-realm `instanceof Error` assertion on execFile errors, and two `no-unsafe-return` lint errors.
+  - `npx prettier --write` on whole folders reformatted out-of-scope files (line endings); they were reverted with `git checkout`.
+  - The `nest start --watch` in the `video-worker` container does not see file changes made from Windows on the bind mount; after code changes the container needs `docker compose restart video-worker` (about 10–13 minutes to compile). Polling `watchOptions` would fix this at a CPU cost; left as a follow-up.
 
 ### SI-03.10 — Limpeza automática de uploads abandonados
 - **Status:** pending

@@ -14,3 +14,7 @@ export const PUBLIC_ID_MAX_ATTEMPTS = 5;
 export function videoSourceKey(videoId: string): string {
   return `videos/${videoId}/source`;
 }
+
+export function videoThumbnailKey(videoId: string): string {
+  return `videos/${videoId}/thumbnail.jpg`;
+}

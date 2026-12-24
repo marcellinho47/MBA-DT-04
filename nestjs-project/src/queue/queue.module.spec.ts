@@ -24,6 +24,8 @@ describe('QueueModule + VideoProcessingQueueModule', () => {
     );
     expect(queue.name).toBe(VIDEO_PROCESSING_QUEUE);
     expect(queue.opts.connection).toMatchObject({ host: 'redis', port: 6379 });
+    // jest-setup-env isolates test jobs from the Compose worker's queues.
+    expect(queue.opts.prefix).toBe('streamtube-test');
 
     await moduleRef.close();
   });

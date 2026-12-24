@@ -99,7 +99,8 @@
     "maxWorkers": 1,
     "testTimeout": 30000,
     "setupFiles": [
-      "dotenv/config"
+      "dotenv/config",
+      "<rootDir>/test/jest-setup-env.ts"
     ]
   }
 }

@@ -11,6 +11,7 @@ import redisConfig from '../config/redis.config';
       inject: [redisConfig.KEY],
       useFactory: (cfg: ConfigType<typeof redisConfig>) => ({
         connection: { host: cfg.host, port: cfg.port },
+        prefix: cfg.queuePrefix,
       }),
     }),
   ],

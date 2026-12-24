@@ -8,6 +8,7 @@ import {
 import { MediaModule } from './media/media.module';
 import { QueueModule } from './queue/queue.module';
 import { StorageModule } from './storage/storage.module';
+import { VideoProcessingWorkerModule } from './videos/video-processing/video-processing-worker.module';
 
 /**
  * Root module of the video worker process (TD-06): same code base and
@@ -20,6 +21,7 @@ import { StorageModule } from './storage/storage.module';
     QueueModule,
     StorageModule,
     MediaModule,
+    VideoProcessingWorkerModule,
   ],
 })
 export class WorkerModule {}
