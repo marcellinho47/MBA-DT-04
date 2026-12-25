@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
   getSchemaPath,
@@ -38,6 +40,7 @@ export class VideosController {
 
   @Post('uploads')
   @HttpCode(HttpStatus.CREATED)
+  @ApiBody({ type: InitiateUploadDto })
   @ApiOperation({
     summary: 'Start a video upload',
     description:
@@ -67,6 +70,12 @@ export class VideosController {
 
   @Post(':publicId/upload/complete')
   @HttpCode(HttpStatus.OK)
+  @ApiBody({ type: CompleteUploadDto })
+  @ApiParam({
+    name: 'publicId',
+    description: 'Public 11-character id from the video URL',
+    example: 'aZ3_x9Kq-01',
+  })
   @ApiOperation({
     summary: 'Complete a video upload',
     description:
@@ -112,6 +121,11 @@ export class VideosController {
 
   @Delete(':publicId/upload')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiParam({
+    name: 'publicId',
+    description: 'Public 11-character id from the video URL',
+    example: 'aZ3_x9Kq-01',
+  })
   @ApiOperation({
     summary: 'Cancel a video upload',
     description:
@@ -144,6 +158,11 @@ export class VideosController {
   }
 
   @Get(':publicId')
+  @ApiParam({
+    name: 'publicId',
+    description: 'Public 11-character id from the video URL',
+    example: 'aZ3_x9Kq-01',
+  })
   @ApiOperation({
     summary: 'Get a video',
     description:
@@ -172,6 +191,11 @@ export class VideosController {
   }
 
   @Get(':publicId/stream')
+  @ApiParam({
+    name: 'publicId',
+    description: 'Public 11-character id from the video URL',
+    example: 'aZ3_x9Kq-01',
+  })
   @ApiOperation({
     summary: 'Get a streaming URL',
     description:
@@ -205,6 +229,11 @@ export class VideosController {
   }
 
   @Get(':publicId/download')
+  @ApiParam({
+    name: 'publicId',
+    description: 'Public 11-character id from the video URL',
+    example: 'aZ3_x9Kq-01',
+  })
   @ApiOperation({
     summary: 'Get a download URL',
     description:

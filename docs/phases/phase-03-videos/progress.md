@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 12/15 completed
+**SIs:** 13/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -111,9 +111,12 @@
   - Fix loop 1: CR/LF were removed before being turned into spaces (`clip\r\nInjected` → `clipInjected`); the whitespace step now runs first.
 
 ### SI-03.13 — Documentação OpenAPI dos endpoints de vídeo
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** swagger e2e 7/7 (new case: the six video paths with tag `videos`, bearer `access-token` security and exactly their success/error statuses, every error status pointing at `ApiErrorEnvelope`); openapi-export.integration-spec 9/9; tsc and eslint clean. `openapi.json` regenerated with `npm run openapi:export`; a second export is byte-identical to the committed file
+- **Observations:**
+  - `openapi:export` runs through ts-node, where the Swagger CLI plugin does not run, so the video request DTOs (`InitiateUploadDto`, `CompletedPartDto`, `CompleteUploadDto`) got explicit `@ApiProperty`; otherwise their schemas would be empty in `openapi.json`.
+  - The existing auth request DTOs (`RegisterDto`, `LoginDto`, ...) still export with empty `properties` in `openapi.json` for the same reason; out of scope here, left as a follow-up.
+  - `test/swagger.e2e-spec.ts` now builds the document with `buildSwaggerDocument` (same as `main.ts`, which registers `ApiErrorEnvelope` as an extra model) instead of a bare `SwaggerModule.createDocument`.
 
 ### SI-03.14 — Pipeline ponta a ponta: upload → processamento → streaming
 - **Status:** pending
