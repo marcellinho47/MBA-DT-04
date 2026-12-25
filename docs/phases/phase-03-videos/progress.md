@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 14/15 completed
+**Status:** completed
+**SIs:** 15/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -127,6 +127,8 @@
   - Fix loop 1: `GET /auth/confirm-email` answers `204`, not `200`; the expectation was corrected.
 
 ### SI-03.15 — Atualizar CLAUDE.md com a seção de vídeos
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** no tests (documentation). Consistency checked: every env var cited exists in `.env.example` and `src/config`; service names match `compose.yaml`; scripts match `package.json`; queue/job/error names match the code. Documented probes run as described (`redis-cli ping` → `PONG`, `minio` healthy, `minio-init` exited 0, `video-worker` logs `Video worker started`); no "TBD" left in either CLAUDE.md
+- **Observations:**
+  - Root `CLAUDE.md`: queue = BullMQ on Redis, storage = MinIO (Chainguard) in dev with presigned upload/stream, and the documented `S3_PUBLIC_ENDPOINT` exception to the Docker networking rule.
+  - `nestjs-project/CLAUDE.md`: new services and readiness probes, worker scripts, `openapi:export`, the worker-restart note for the Windows bind mount, the `QUEUE_PREFIX` test setup, and a "Videos" section (flow, status cycle, limits, TTLs, queues/jobs, error codes, env vars, testing rules).
