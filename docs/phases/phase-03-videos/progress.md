@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 11/15 completed
+**SIs:** 12/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -103,9 +103,12 @@
   - Non-owners get `404 VIDEO_NOT_FOUND` (TD-11, not `403`) so a `publicId` cannot be probed for existence; the user questioned this during the SI and confirmed keeping `404`.
 
 ### SI-03.12 — Endpoints GET /videos/{publicId}/stream e GET /videos/{publicId}/download
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** videos.service.spec 15/15; videos.service.integration-spec 5/5 (Range `bytes=0-1023` → 206 with 1024 bytes, download → `Content-Disposition: attachment; filename="meu video.mp4"`); e2e videos-stream-download 4/4; tsc and eslint clean
+- **Observations:**
+  - The response DTO is `src/videos/dto/signed-url-response.dto.ts` (plan: `signed-url.response.ts`), same `.dto.ts` reasoning as SI-03.11.
+  - The filename sanitizer lives in `src/videos/download-filename.util.ts`: accents folded to the base letter (NFD), line breaks and tabs turned into spaces, quotes/backslashes and anything outside printable ASCII dropped, empty result → `video`. This also blocks header injection through `original_filename`.
+  - Fix loop 1: CR/LF were removed before being turned into spaces (`clip\r\nInjected` → `clipInjected`); the whitespace step now runs first.
 
 ### SI-03.13 — Documentação OpenAPI dos endpoints de vídeo
 - **Status:** pending

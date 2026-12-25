@@ -109,4 +109,48 @@ describe('VideosService (integration, DB + MinIO)', () => {
       ).rejects.toMatchObject({ errorCode: 'VIDEO_NOT_FOUND' });
     });
   });
+
+  describe('getStreamUrl / getDownloadUrl', () => {
+    const SOURCE_BYTES = Buffer.from(
+      Array.from({ length: 4096 }, (_, i) => i % 251),
+    );
+
+    async function seedReadySource(): Promise<{ publicId: string }> {
+      const video = await seedVideoRow(dataSource, storage, channel.id, {
+        status: VideoStatus.READY,
+        original_filename: 'meu "vídeo".mp4',
+        size_bytes: SOURCE_BYTES.length,
+      });
+      await storage.putObject(video.source_key, SOURCE_BYTES, 'video/mp4');
+      thumbnailKeys.push(video.source_key);
+      return { publicId: video.public_id };
+    }
+
+    it('should return a stream URL that answers Range with 206 and 1024 bytes', async () => {
+      const { publicId } = await seedReadySource();
+
+      const { url } = await service.getStreamUrl(channel.user_id, publicId);
+      const response = await fetch(url, {
+        headers: { Range: 'bytes=0-1023' },
+      });
+
+      expect(response.status).toBe(206);
+      expect(response.headers.get('accept-ranges')).toBe('bytes');
+      const body = Buffer.from(await response.arrayBuffer());
+      expect(body.length).toBe(1024);
+      expect(body.equals(SOURCE_BYTES.subarray(0, 1024))).toBe(true);
+    });
+
+    it('should return a download URL served as an attachment', async () => {
+      const { publicId } = await seedReadySource();
+
+      const { url } = await service.getDownloadUrl(channel.user_id, publicId);
+      const response = await fetch(url);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-disposition')).toBe(
+        'attachment; filename="meu video.mp4"',
+      );
+    });
+  });
 });

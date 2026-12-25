@@ -5,10 +5,15 @@ import { LessThan, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import videosConfig from '../config/videos.config';
 import { StorageService } from '../storage/storage.service';
+import type { SignedUrlResponseDto } from './dto/signed-url-response.dto';
 import type { VideoDetailResponseDto } from './dto/video-detail-response.dto';
+import { toDownloadFilename } from './download-filename.util';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './video-status.enum';
-import { VideoNotFoundException } from './videos.exceptions';
+import {
+  VideoNotFoundException,
+  VideoNotReadyException,
+} from './videos.exceptions';
 
 @Injectable()
 export class VideosService {
@@ -66,6 +71,28 @@ export class VideosService {
     return video;
   }
 
+  /**
+   * Presigned playback URL: the player reads the object straight from
+   * storage, which serves Range requests (206), so no bytes go through the
+   * API (TD-09). Only `ready` videos can be played.
+   */
+  async getStreamUrl(
+    userId: string,
+    publicId: string,
+  ): Promise<SignedUrlResponseDto> {
+    const video = await this.findReadyOwnedOrFail(userId, publicId);
+    return this.signSource(video);
+  }
+
+  /** Same as the stream URL, but the storage answers with `attachment`. */
+  async getDownloadUrl(
+    userId: string,
+    publicId: string,
+  ): Promise<SignedUrlResponseDto> {
+    const video = await this.findReadyOwnedOrFail(userId, publicId);
+    return this.signSource(video, toDownloadFilename(video.original_filename));
+  }
+
   async findById(id: string): Promise<Video | null> {
     return this.videoRepository.findOneBy({ id });
   }
@@ -104,5 +131,32 @@ export class VideosService {
       where: { status: VideoStatus.DRAFT, created_at: LessThan(createdBefore) },
       order: { created_at: 'ASC' },
     });
+  }
+
+  private async findReadyOwnedOrFail(
+    userId: string,
+    publicId: string,
+  ): Promise<Video> {
+    const video = await this.findOwnedOrFail(userId, publicId);
+    if (video.status !== VideoStatus.READY) {
+      throw new VideoNotReadyException();
+    }
+    return video;
+  }
+
+  private async signSource(
+    video: Video,
+    downloadFilename?: string,
+  ): Promise<SignedUrlResponseDto> {
+    const ttlSeconds = this.config.playbackUrlTtlSeconds;
+    const url = await this.storageService.presignGetUrl(
+      video.source_key,
+      ttlSeconds,
+      downloadFilename === undefined ? {} : { downloadFilename },
+    );
+    return {
+      url,
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
+    };
   }
 }

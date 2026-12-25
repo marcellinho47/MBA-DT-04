@@ -22,6 +22,7 @@ import { CompleteUploadDto } from './dto/complete-upload.dto';
 import { CompleteUploadResponseDto } from './dto/complete-upload-response.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
 import { InitiateUploadResponseDto } from './dto/initiate-upload-response.dto';
+import { SignedUrlResponseDto } from './dto/signed-url-response.dto';
 import { VideoDetailResponseDto } from './dto/video-detail-response.dto';
 import { VideoUploadsService } from './video-uploads.service';
 import { VideosService } from './videos.service';
@@ -168,5 +169,71 @@ export class VideosController {
     @Param('publicId') publicId: string,
   ): Promise<VideoDetailResponseDto> {
     return this.videosService.getDetail(user.sub, publicId);
+  }
+
+  @Get(':publicId/stream')
+  @ApiOperation({
+    summary: 'Get a streaming URL',
+    description:
+      'Returns a short-lived presigned URL on object storage. The storage serves Range requests with 206 Partial Content, so a player can seek without downloading the whole file. Only ready videos.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Presigned streaming URL',
+    type: SignedUrlResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video is not ready',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async getStreamUrl(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<SignedUrlResponseDto> {
+    return this.videosService.getStreamUrl(user.sub, publicId);
+  }
+
+  @Get(':publicId/download')
+  @ApiOperation({
+    summary: 'Get a download URL',
+    description:
+      'Returns a short-lived presigned URL on object storage whose response forces Content-Disposition: attachment with the original file name. Only ready videos.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Presigned download URL',
+    type: SignedUrlResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video is not ready',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async getDownloadUrl(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<SignedUrlResponseDto> {
+    return this.videosService.getDownloadUrl(user.sub, publicId);
   }
 }
