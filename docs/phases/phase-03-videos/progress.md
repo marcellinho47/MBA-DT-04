@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 13/15 completed
+**SIs:** 14/15 completed
 
 ### SI-03.1 — Infra: dependências, namespaces de configuração, Redis e MinIO no Compose
 - **Status:** completed
@@ -119,9 +119,12 @@
   - `test/swagger.e2e-spec.ts` now builds the document with `buildSwaggerDocument` (same as `main.ts`, which registers `ApiErrorEnvelope` as an extra model) instead of a bare `SwaggerModule.createDocument`.
 
 ### SI-03.14 — Pipeline ponta a ponta: upload → processamento → streaming
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** e2e videos-pipeline 1/1 (register → confirm → login → initiate → PUT parts straight to MinIO → complete → poll until `ready` with ~2 s, 320x240 and a JPEG thumbnail → stream `Range` 206 with the exact bytes → download of the whole file as `attachment`; observed statuses `draft → processing → ready`); tsc and eslint clean
+- **Observations:**
+  - The worker runs in the test process (`Test.createTestingModule({ imports: [WorkerModule] })` + `init()`); the `streamtube-test` queue prefix keeps the Compose worker from taking the job. The cleanup queue scheduler it creates is obliterated in `afterAll`.
+  - `test/helpers/video-fixture.ts` wraps `generateTestMp4` from `src/test/video-test-media.ts` (same ffmpeg `testsrc` command, temp dir, nothing versioned) instead of duplicating it.
+  - Fix loop 1: `GET /auth/confirm-email` answers `204`, not `200`; the expectation was corrected.
 
 ### SI-03.15 — Atualizar CLAUDE.md com a seção de vídeos
 - **Status:** pending
