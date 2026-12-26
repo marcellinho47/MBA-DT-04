@@ -22,8 +22,8 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 - **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Object Storage** (S3-compatible; MinIO via Chainguard images in dev) → video files and thumbnails. Browsers upload and stream straight from it through presigned URLs — video bytes never pass through the API
+- **Message Queue** (BullMQ on Redis) → video processing and upload-cleanup jobs, consumed by the Video Worker
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking
@@ -36,6 +36,8 @@ Inside a container, `localhost` refers to the container itself, not the host mac
 - **Wrong:** `DB_HOST=localhost`
 
 This applies to all environment variables, configuration files, and code that references service hosts.
+
+**Documented exception — `S3_PUBLIC_ENDPOINT`:** it is used only to sign the presigned URLs returned to the browser, so it must be the host the browser reaches (`http://localhost:9000` in dev). Service-to-service storage traffic always uses `S3_ENDPOINT=http://minio:9000`. Tests running inside the container override `S3_PUBLIC_ENDPOINT` to `http://minio:9000` so they can fetch the URLs they receive.
 
 ## Working Principles
 

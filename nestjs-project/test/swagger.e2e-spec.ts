@@ -6,7 +6,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { DomainExceptionFilter } from '../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
-import { buildSwaggerConfig } from '../src/swagger/swagger-document';
+import { buildSwaggerDocument } from '../src/swagger/swagger-document';
 
 async function createApp(withSwagger: boolean): Promise<INestApplication<App>> {
   const moduleFixture = await Test.createTestingModule({
@@ -27,7 +27,8 @@ async function createApp(withSwagger: boolean): Promise<INestApplication<App>> {
   );
 
   if (withSwagger) {
-    const document = SwaggerModule.createDocument(app, buildSwaggerConfig());
+    // Same document builder as main.ts (includes the ApiErrorEnvelope model).
+    const document = buildSwaggerDocument(app);
     SwaggerModule.setup('api/docs', app, document, {
       customSiteTitle: 'StreamTube API Docs',
       swaggerOptions: { persistAuthorization: true },
@@ -77,6 +78,56 @@ describe('Swagger endpoints (e2e)', () => {
       ).toMatchObject({
         'access-token': { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       });
+    });
+
+    it('GET /api/docs-json documents the six video endpoints with bearer security and their error responses', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/docs-json')
+        .expect(200);
+      const doc = res.body as {
+        paths: Record<
+          string,
+          Record<
+            string,
+            {
+              tags?: string[];
+              security?: Record<string, unknown>[];
+              responses: Record<string, unknown>;
+            }
+          >
+        >;
+      };
+      const expected: [string, string, string[]][] = [
+        ['/videos/uploads', 'post', ['201', '400', '401']],
+        [
+          '/videos/{publicId}/upload/complete',
+          'post',
+          ['200', '400', '401', '404', '409', '422'],
+        ],
+        ['/videos/{publicId}/upload', 'delete', ['204', '401', '404', '409']],
+        ['/videos/{publicId}', 'get', ['200', '401', '404']],
+        ['/videos/{publicId}/stream', 'get', ['200', '401', '404', '409']],
+        ['/videos/{publicId}/download', 'get', ['200', '401', '404', '409']],
+      ];
+
+      for (const [path, method, statuses] of expected) {
+        const operation = doc.paths[path]?.[method];
+        expect({ path, method, defined: operation !== undefined }).toEqual({
+          path,
+          method,
+          defined: true,
+        });
+        expect(operation.tags).toContain('videos');
+        expect(operation.security).toContainEqual({ 'access-token': [] });
+        expect(Object.keys(operation.responses).sort()).toEqual(
+          [...statuses].sort(),
+        );
+        for (const status of statuses.filter((s) => s >= '400')) {
+          expect(JSON.stringify(operation.responses[status])).toContain(
+            '#/components/schemas/ApiErrorEnvelope',
+          );
+        }
+      }
     });
 
     it('GET /api/docs-yaml returns 200 with YAML content', async () => {

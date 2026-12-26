@@ -12,6 +12,40 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  video-worker:
+    # Second entrypoint of the same code base (TD-06): consumes the processing
+    # queue, runs ffprobe/ffmpeg and exposes no HTTP port.
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # npm and the Nest CLI die on SIGTERM themselves (exit 143) before the
+    # worker finishes closing. The wrapper forwards the signal to the whole
+    # process group, waits for every process (including the Node worker
+    # running its shutdown hooks) to exit, then reports a clean stop.
+    command:
+      - bash
+      - -c
+      - >-
+        set -m;
+        npm run start:worker:dev & child=$$!;
+        trap 'kill -TERM -- -$$child 2>/dev/null; while kill -0 -- -$$child 2>/dev/null; do sleep 0.2; done; exit 0' TERM INT;
+        wait $$child
+    init: true
+    stop_grace_period: 30s
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   db:
     image: postgres:17
@@ -33,4 +67,44 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=streamtube
+      - MINIO_ROOT_PASSWORD=streamtube-secret
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      # The Chainguard image has bash but no curl/wget/grep: probe the liveness endpoint via /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    # One-shot bucket bootstrap. The mc image has no shell, so the alias is passed via MC_HOST_<alias>.
+    image: cgr.dev/chainguard/minio-client:latest
+    command: ["mb", "--ignore-existing", "local/streamtube-videos"]
+    environment:
+      - MC_HOST_local=http://streamtube:streamtube-secret@minio:9000
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  minio-data:
